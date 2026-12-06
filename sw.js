@@ -1,6 +1,6 @@
 /* Praca bez internetu: najpierw sieć (świeża wersja), a gdy jej brak – kopia z pamięci telefonu. */
-const CACHE = "kf-v2";
-const FILES = ["./", "./index.html", "./data.js", "./app.js", "./views.js", "./manifest.webmanifest",
+const CACHE = "kf-v3";
+const FILES = ["./", "./index.html", "./data.js", "./anim.js", "./app.js", "./views.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

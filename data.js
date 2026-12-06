@@ -245,8 +245,11 @@ const PHASES = [
 ];
 
 // ===== WERSJE =====  (przy każdej zmianie: podbij APP_VERSION, dopisz wpis NA GÓRZE, zmień version.json i CACHE w sw.js)
-const APP_VERSION = "1.1";
+const APP_VERSION = "1.2";
 const CHANGELOG = [
+  { v:"1.2", d:"2026-12-06", z:[
+    "🎬 Animowane ćwiczenia: przy każdym ćwiczeniu (przycisk „Jak?”) i w trakcie treningu widać ruszającą się postać, która pokazuje ruch. Możesz wybrać mężczyznę albo kobietę.",
+    "Animacje są dla wszystkich 33 ćwiczeń: rozgrzewki, treningów i rozciągania."] },
   { v:"1.1", d:"2026-12-06", z:[
     "☕ Kawa: zakładka Woda ma teraz licznik kawy (rodzaj, cukier, liczba filiżanek), kofeinę w mg i kalorie z kawy. Kalorie trafiają do dziennika.",
     "Kawa wlicza się do płynów, a na ekranie Dziś jest „Płyny” zamiast „Woda”.",

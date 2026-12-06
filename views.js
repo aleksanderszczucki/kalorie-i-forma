@@ -224,8 +224,11 @@ VIEWS.cwicz = () => {
 ACT.planstart = () => { S.plan.start = today(); save(); render(); };
 ACT.planreset = () => askConfirm("Zacznąć plan od początku (tydzień 1)? Historia treningów zostanie.", () => { S.plan.start = today(); save(); render(); }, "Od nowa");
 ACT.deldone = a => { S.done = S.done.filter(x => x.id !== a.dataset.id); save(); render(); };
+const figChips = () => { const g = figGender(); return `<div style="text-align:center;margin:6px 0"><span class="chip ${g === "m" ? "on" : ""}" data-act="figset" data-g="m">👨 Mężczyzna</span><span class="chip ${g === "f" ? "on" : ""}" data-act="figset" data-g="f">👩 Kobieta</span></div>`; };
 ACT.exinfo = a => { const e = EX[a.dataset.id];
-  openModal(`<h2>${esc(e.n)}</h2><p>${esc(e.how)}</p>${e.easy ? `<p class="sm-t"><b>Łatwiej:</b> ${esc(e.easy)}</p>` : ""}${e.hard ? `<p class="sm-t"><b>Trudniej:</b> ${esc(e.hard)}</p>` : ""}<button class="btn full" data-act="closemodal">OK</button>`); };
+  openModal(`<h2>${esc(e.n)}</h2><div data-anim="${a.dataset.id}" style="max-width:380px;margin:0 auto"></div>${figChips()}<p>${esc(e.how)}</p>${e.easy ? `<p class="sm-t"><b>Łatwiej:</b> ${esc(e.easy)}</p>` : ""}${e.hard ? `<p class="sm-t"><b>Trudniej:</b> ${esc(e.hard)}</p>` : ""}<button class="btn full" data-act="closemodal">OK</button>`);
+  mountAnims($("#sheet")); };
+ACT.figset = a => { S.settings.fig = a.dataset.g; save(); document.querySelectorAll("[data-act=figset]").forEach(c => c.classList.toggle("on", c.dataset.g === a.dataset.g)); };
 ACT.walk = () => { openModal(`<h2>Spacer</h2><p class="sm-t">Ile minut szedłeś?</p><div class="row wrap">${[20,30,45,60,90].map(m => `<button class="btn sec" data-act="walkok" data-m="${m}">${m} min</button>`).join("")}</div><button class="btn gr full" style="margin-top:12px" data-act="closemodal">Anuluj</button>`); };
 ACT.walkok = a => { const m = +a.dataset.m; S.done.push({ id:uid(), d:today(), type:"walk", min:m, kcal:r0(3.8 * curWeight() * m / 60) }); save(); closeModal(); render(); toast("Zapisano spacer"); };
 
@@ -258,18 +261,20 @@ function drawPlayer(){
   const total = PL.steps.length;
   if (PL.pre) {
     const s0 = PL.steps[0];
-    openModal(`<div style="text-align:center"><p class="mu">Przygotuj się</p><div class="timer" id="tm">${PL.left}</div><h2>Zaczynamy od: ${esc(EX[s0.ex].n)}</h2><p class="sm-t">Cały trening: ok. ${sessMinutes(PL.ph)} min. Zrób sobie miejsce i weź wodę.</p>
-    <button class="btn gr full" data-act="plend">Anuluj</button></div>`); return; }
+    openModal(`<div style="text-align:center"><p class="mu">Przygotuj się</p><div class="timer" id="tm">${PL.left}</div><h2>Zaczynamy od: ${esc(EX[s0.ex].n)}</h2><div data-anim="${s0.ex}" style="max-width:240px;margin:0 auto"></div><p class="sm-t">Cały trening: ok. ${sessMinutes(PL.ph)} min. Zrób sobie miejsce i weź wodę.</p>
+    <button class="btn gr full" data-act="plend">Anuluj</button></div>`); mountAnims($("#sheet")); return; }
   const s = PL.steps[PL.i], e = EX[s.ex], k = KIND[s.kind], nx = PL.steps[PL.i + 1];
   openModal(`<div style="text-align:center"><div class="row sp xs mu"><span>${PL.i + 1}/${total}</span><span>${s.kind === "work" ? "Runda " + s.round + "/" + PL.ph.rounds + " · ćwiczenie " + s.idx + "/" + s.n : ""}</span></div>
     <div style="font-weight:800;letter-spacing:.08em;color:${k[1]}">${k[0]}</div>
     <h2 style="font-size:22px;margin:4px 0">${esc(e.n)}</h2>
-    <div class="timer" id="tm" style="color:${k[1]}">${PL.left}</div>
+    <div data-anim="${s.ex}" style="max-width:260px;margin:0 auto"></div>
+    <div class="timer" id="tm" style="color:${k[1]};font-size:52px">${PL.left}</div>
     ${s.kind === "rest" ? `<p class="sm-t">Następne: <b>${esc(e.n)}</b></p>` : ""}
     <p class="sm-t" style="text-align:left">${esc(e.how)}</p>
     ${e.easy ? `<p class="xs mu" style="text-align:left">Łatwiej: ${esc(e.easy)}${e.hard ? " · Trudniej: " + esc(e.hard) : ""}</p>` : ""}
     ${nx && s.kind !== "rest" ? `<p class="xs mu">Dalej: ${esc(EX[nx.ex].n)}${nx.kind === "rest" ? " (po przerwie)" : ""}</p>` : ""}
     <div class="row" style="margin-top:12px"><button class="btn sec grow" data-act="plpause" id="pbtn">${PL.paused ? "▶ Wznów" : "⏸ Pauza"}</button><button class="btn sec grow" data-act="plskip">⏭ Dalej</button><button class="btn rd" data-act="plend">⏹</button></div></div>`);
+  mountAnims($("#sheet"));
 }
 function tick(){
   if (!PL || PL.paused) return;
