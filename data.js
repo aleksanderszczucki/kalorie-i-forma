@@ -19,6 +19,15 @@ const FOODS_RAW = [
   ["Makrela wędzona",260,21,19,0,"połowa",100],
   ["Jajko",143,12.5,10,1,"1 sztuka",55],
   ["Białko jaja",52,11,0.2,0.7,"1 białko",33],
+  ["Jajko (na miękko)",143,12.6,9.5,0.7,"1 sztuka",50],
+  ["Jajko (na twardo)",155,12.6,10.6,1.1,"1 sztuka",50],
+  ["Jajko (sadzone)",196,13.6,14.8,0.8,"1 sztuka",46],
+  ["Jajecznica na maśle",160,10.5,12,1.6,"z 2 jajek",130],
+  ["Łosoś (pieczony)",208,22,13,0,"filet",120],
+  ["Wołowina mielona (smażona)",250,26,15,0,"porcja",100],
+  ["Kasza gryczana (sucha)",345,12.6,3.3,71,"porcja",60],
+  ["Kasza jaglana (sucha)",378,11,4.2,73,"porcja",60],
+  ["Płatki owsiane (na wodzie)",71,2.5,1.5,12,"miseczka",250],
   // nabiał
   ["Mleko 2%",50,3.4,2,4.8,"szklanka",250],
   ["Mleko 3,2%",60,3.2,3.2,4.8,"szklanka",250],
@@ -233,4 +242,16 @@ const PHASES = [
       A:{name:"Całe ciało", ex:["bulgar","pompki","mostek1","deska","burpeeleki"]},
       B:{name:"Nogi, pośladki i brzuch", ex:["sumo","bulgar","mostek1","deska","deadbug"]},
       C:{name:"Ruch i góra ciała", ex:["mountain","pompki","dipsy","superman","deskabok"]} } }
+];
+
+// ===== WERSJE =====  (przy każdej zmianie: podbij APP_VERSION, dopisz wpis NA GÓRZE, zmień version.json i CACHE w sw.js)
+const APP_VERSION = "1.1";
+const CHANGELOG = [
+  { v:"1.1", d:"2026-12-06", z:[
+    "☕ Kawa: zakładka Woda ma teraz licznik kawy (rodzaj, cukier, liczba filiżanek), kofeinę w mg i kalorie z kawy. Kalorie trafiają do dziennika.",
+    "Kawa wlicza się do płynów, a na ekranie Dziś jest „Płyny” zamiast „Woda”.",
+    "Przy wyszukiwaniu produktu widać od razu, ile kalorii, białka, tłuszczu i węglowodanów ma typowa porcja (np. 1 jajko = 72 kcal).",
+    "Nowe warianty: jajko na miękko, na twardo, sadzone, jajecznica, łosoś pieczony, kasze suche, owsianka na wodzie.",
+    "Aplikacja sama pobiera aktualizacje i pokazuje, co się zmieniło."] },
+  { v:"1.0", d:"2026-12-06", z:["Pierwsza wersja: dziennik kalorii, zdjęcie talerza, lodówka i przepisy, woda, plan ćwiczeń na 12 tygodni, postępy."] }
 ];

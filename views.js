@@ -125,22 +125,23 @@ ACT.aiadd = () => { const a = M.aim; addEntry(today(), a.meal, { name:a.name, g:
 
 /* ================= WODA ================= */
 VIEWS.woda = () => {
-  const T = targets(), d = today(), w = waterOf(d), n = Math.ceil(T.water / 250), full = Math.floor(w / 250);
+  const T = targets(), d = today(), w = fluidOf(d), n = Math.ceil(T.water / 250), full = Math.floor(w / 250);
   const trained = burnedOf(d) > 0;
   const days = [...Array(7)].map((_, i) => addDays(d, i - 6));
   let h = `<div class="card" style="text-align:center"><div class="big" style="color:var(--bl)">${w} <span class="mu" style="font-size:16px">/ ${T.water} ml</span></div>
     <div class="bar" style="margin:8px 0 12px"><i style="width:${Math.min(100, w / T.water * 100)}%;background:var(--bl)"></i></div>
     <div>${[...Array(n)].map((_, i) => `<span class="glass"><i style="height:${i < full ? 100 : i === full ? (w % 250) / 2.5 : 0}%"></i></span>`).join("")}</div>
-    <p class="sm-t mu">Jedna szklanka = 250 ml. ${w >= T.water ? "🎉 Cel na dziś osiągnięty!" : "Zostało " + (T.water - w) + " ml."}${trained ? " Dziś ćwiczyłeś – dolej jeszcze ok. 500 ml." : ""}</p></div>
+    <p class="sm-t mu">Wliczam wodę i kawę. Jedna szklanka = 250 ml. ${w >= T.water ? "🎉 Cel na dziś osiągnięty!" : "Zostało " + (T.water - w) + " ml."}${trained ? " Dziś ćwiczyłeś – dolej jeszcze ok. 500 ml." : ""}</p></div>
   <div class="card"><h2>Dodaj</h2><div class="row wrap">${[150,250,330,500,750].map(m => `<button class="btn sec" data-act="wadd2" data-ml="${m}">+${m} ml</button>`).join("")}</div>
     <div class="row" style="margin-top:10px"><input id="w_c" inputmode="numeric" placeholder="Inna ilość (ml)"><button class="btn" data-act="wcustom">Dodaj</button></div>
     ${(S.water[d] || []).length ? `<button class="btn gr sm" style="margin-top:10px" data-act="wundo">↩ Cofnij ostatni wpis (${(S.water[d] || []).slice(-1)[0]} ml)</button>` : ""}</div>
-  <div class="card"><h2>Ostatnie 7 dni</h2><div style="display:flex;gap:6px;align-items:flex-end;height:110px">${days.map(x => { const v = waterOf(x), p = Math.min(100, v / T.water * 100);
+${coffeeCard()}
+  <div class="card"><h2>Płyny – ostatnie 7 dni</h2><div style="display:flex;gap:6px;align-items:flex-end;height:110px">${days.map(x => { const v = fluidOf(x), p = Math.min(100, v / T.water * 100);
     return `<div style="flex:1;text-align:center"><div style="height:80px;display:flex;align-items:flex-end"><div style="width:100%;height:${Math.max(3, p)}%;background:${v >= T.water ? "var(--bl)" : "#a9c9e8"};border-radius:5px 5px 0 0"></div></div><div class="xs mu">${DAYS[parseD(x).getDay()].slice(0, 2)}</div><div class="xs">${v ? (v / 1000).toFixed(1).replace(".", ",") : "–"}</div></div>`; }).join("")}</div></div>
   <div class="card"><h2>Zasady</h2><ul class="sm-t" style="padding-left:18px;margin:0">
     <li>Pij ok. 35 ml na kg wagi. Dla Ciebie: <b>${(T.water / 1000).toFixed(2).replace(".", ",")} l</b> dziennie, więcej w upały i w dni z treningiem.</li>
     <li>Szklanka wody <b>przed posiłkiem</b> pomaga jeść mniej.</li>
-    <li>Woda, herbata i kawa bez cukru się liczą. Soki, cola i alkohol wpisuj w dzienniku jako jedzenie, bo mają kalorie.</li>
+    <li>Woda, herbata i kawa się liczą do płynów. Soki, cola i alkohol wpisuj w dzienniku jako jedzenie, bo mają kalorie.</li>
     <li>Ciemny mocz = za mało picia. Powinien być jasnożółty.</li>
     <li>Przy chorobach serca lub nerek zapytaj lekarza o limit płynów.</li></ul></div>`;
   return h;
@@ -148,6 +149,45 @@ VIEWS.woda = () => {
 ACT.wadd2 = a => { const d = today(); (S.water[d] = S.water[d] || []).push(+a.dataset.ml); save(); render(); };
 ACT.wcustom = () => { const v = r0(num($("#w_c").value)); if (v <= 0 || v > 3000) { toast("Podaj ml (1–3000)"); return; } const d = today(); (S.water[d] = S.water[d] || []).push(v); save(); render(); };
 ACT.wundo = () => { const d = today(); (S.water[d] || []).pop(); save(); render(); };
+
+
+/* ---- kawa ---- */
+const COFFEE = [["espresso","Espresso",30,64,2],["czarna","Czarna (parzona)",200,95,2],["rozp","Rozpuszczalna",200,62,2],["ameri","Americano",250,95,3],
+  ["mleko","Z odrobiną mleka",200,95,10],["capp","Cappuccino",200,65,70],["latte","Latte",300,65,130],["bezk","Bezkofeinowa",200,3,2]];
+function coffeeCard(){
+  const d = today(), cs = coffeeOf(d), mg = cs.reduce((a, c) => a + c.mg, 0), kc = cs.reduce((a, c) => a + c.kcal, 0);
+  const col = mg > 400 ? "var(--rd)" : mg > 300 ? "var(--or)" : "var(--g)";
+  return `<div class="card"><div class="row sp"><h2 style="margin:0">☕ Kawa</h2><button class="btn sm" data-act="cadd">+ Dodaj kawę</button></div>
+    <div class="row sp" style="margin:10px 0 4px"><div><div class="big">${cs.length}</div><div class="xs mu">filiżanek dziś</div></div>
+    <div style="text-align:right"><b style="color:${col};font-size:20px">${mg} mg</b><div class="xs mu">kofeiny (limit 400)</div></div>
+    <div style="text-align:right"><b style="font-size:20px">${kc}</b><div class="xs mu">kcal z kawy</div></div></div>
+    <div class="bar"><i style="width:${Math.min(100, mg / 4)}%;background:${col}"></i></div>
+    ${mg > 400 ? `<div class="warn" style="margin-top:8px">Przekroczyłeś 400 mg kofeiny dziennie. To granica uznana za bezpieczną dla zdrowych dorosłych (EFSA).</div>` : ""}
+    ${cs.map(c => `<div class="item"><div class="nm"><b>${esc(c.name)}</b><span class="xs mu">${c.ml} ml · ${c.mg} mg kofeiny${c.sug ? " · " + c.sug + " łyż. cukru" : ""}</span></div><b>${c.kcal}</b><span class="xs mu">kcal</span><button class="x" data-act="cdel" data-id="${c.id}">✕</button></div>`).join("")}
+    <p class="xs mu" style="margin:8px 0 0">Kalorie z kawy (mleko, cukier) trafiają też do dziennika, więc liczą się w limicie. Kofeina to wartości przybliżone. Pojedyncza dawka do 200 mg i do 400 mg dziennie nie budzą obaw u zdrowych dorosłych (EFSA). Kawa po południu może pogorszyć sen. Łyżeczka cukru to ok. 20 kcal, więc 4 słodzone kawy to 80–160 kcal dziennie.</p></div>`;
+}
+ACT.cadd = () => { M.cf = { i:1, sug:0, n:1 }; showCoffee(); };
+function showCoffee(){
+  const c = COFFEE[M.cf.i], kc = (c[4] + M.cf.sug * 20) * M.cf.n, mg = c[3] * M.cf.n;
+  openModal(`<h2>☕ Dodaj kawę</h2><label>Rodzaj</label><div>${COFFEE.map((x, i) => `<span class="chip ${i === M.cf.i ? "on" : ""}" data-act="cset" data-k="i" data-v="${i}">${x[1]}</span>`).join("")}</div>
+  <label>Łyżeczki cukru</label><div>${[0,1,2,3].map(n => `<span class="chip ${M.cf.sug === n ? "on" : ""}" data-act="cset" data-k="sug" data-v="${n}">${n}</span>`).join("")}</div>
+  <label>Ile filiżanek</label><div>${[1,2,3,4].map(n => `<span class="chip ${M.cf.n === n ? "on" : ""}" data-act="cset" data-k="n" data-v="${n}">${n}</span>`).join("")}</div>
+  <div class="ok" style="margin:10px 0"><b>${kc} kcal</b> · ${mg} mg kofeiny · ${c[2] * M.cf.n} ml</div>
+  <div class="row"><button class="btn grow" data-act="cdo">Dodaj</button><button class="btn gr" data-act="closemodal">Anuluj</button></div>`);
+}
+ACT.cset = a => { M.cf[a.dataset.k] = +a.dataset.v; showCoffee(); };
+ACT.cdo = () => {
+  const c = COFFEE[M.cf.i], d = today(); S.coffee = S.coffee || {};
+  for (let n = 0; n < M.cf.n; n++) {
+    const kcal = c[4] + M.cf.sug * 20, name = "Kawa: " + c[1] + (M.cf.sug ? " + " + M.cf.sug + " łyż. cukru" : "");
+    addEntry(d, "przekaska", { name, g:c[2], kcal, p:0, f:0, c:0 });
+    const eid = S.log[d][S.log[d].length - 1].id;
+    (S.coffee[d] = S.coffee[d] || []).push({ id:uid(), name, ml:c[2], mg:c[3], kcal, sug:M.cf.sug, eid });
+  }
+  save(); closeModal(); render(); toast("Dodano kawę");
+};
+ACT.cdel = a => { const d = today(), c = coffeeOf(d).find(x => x.id === a.dataset.id); if (!c) return;
+  S.coffee[d] = S.coffee[d].filter(x => x.id !== c.id); S.log[d] = dayLog(d).filter(e => e.id !== c.eid); save(); render(); };
 
 /* ================= ĆWICZENIA ================= */
 const curWeight = () => (S.weights.length ? S.weights[S.weights.length - 1].kg : S.profile.weight);
@@ -344,6 +384,7 @@ VIEWS.ust = () => {
     <p class="xs mu">Klucz jest tylko w pamięci tego telefonu. W darmowym planie Google może używać wysyłanych zdjęć do ulepszania swoich produktów, więc nie fotografuj dokumentów ani osób. Dzienny limit darmowych zapytań jest ograniczony.</p></div>
   <div class="card"><h2>Kopia zapasowa</h2><p class="sm-t mu" style="margin-top:0">Dane są tylko w tym telefonie. Zapisz kopię przed zmianą telefonu lub czyszczeniem danych przeglądarki. Klucza Gemini w kopii nie ma.</p>
     <div class="row"><button class="btn sec grow" data-act="export">⬇ Zapisz kopię</button><label class="btn sec grow" style="margin:0">⬆ Wczytaj<input type="file" accept="application/json,.json" style="display:none" data-in="import"></label></div></div>
+  <div class="card"><h2>Wersja ${APP_VERSION}</h2><p class="sm-t mu" style="margin:0 0 8px">Aplikacja sama sprawdza aktualizacje przy otwarciu i pokazuje, co się zmieniło.</p><div class="row"><button class="btn sec grow" data-act="checkupd">Sprawdź aktualizację</button><button class="btn sec grow" data-act="history">Historia zmian</button></div></div>
   <div class="card"><h2>Instalacja na telefonie</h2><p class="sm-t" style="margin:0">W Chrome: menu ⋮ → „Zainstaluj aplikację” (lub „Dodaj do ekranu głównego”). Potem ikona będzie jak zwykła aplikacja.</p></div>
   <div class="card"><h2>O danych</h2><p class="xs mu" style="margin:0">Wartości odżywcze to typowe wartości z tabel (na 100 g) – produkty różnią się markami i sposobem przygotowania, więc traktuj je jako szacunek. Aplikacja nie zastępuje lekarza ani dietetyka. Skan kodów i wyszukiwanie online korzystają z Open Food Facts (dane społeczności).</p>
     <button class="btn rd sm" style="margin-top:12px" data-act="wipe">Usuń wszystkie dane</button></div>`;
@@ -370,4 +411,31 @@ IN.import = t => {
 };
 ACT.wipe = () => askConfirm("Usunąć WSZYSTKIE dane z tej aplikacji (dziennik, wagę, ustawienia)? Tego nie da się cofnąć.", () => { localStorage.removeItem(KEY); S = load(); render(); }, "Usuń wszystko");
 
+/* ================= AKTUALIZACJE ================= */
+async function checkUpdate(manual){
+  try {
+    const r = await fetch("version.json?t=" + Date.now(), { cache:"no-store" }), j = await r.json();
+    if (!j.v || j.v === APP_VERSION) { if (manual) toast("Masz najnowszą wersję (" + APP_VERSION + ")"); return; }
+    if (window.modalLocked || $("#modal").classList.contains("on")) { if (manual) toast("Zamknij okno i spróbuj ponownie"); return; }
+    if (sessionStorage.getItem("kf_reload") === j.v) return; // ochrona przed pętlą przeładowań
+    sessionStorage.setItem("kf_reload", j.v);
+    toast("Aktualizuję do wersji " + j.v + "…");
+    if ("serviceWorker" in navigator) { const g = await navigator.serviceWorker.getRegistration(); if (g) await g.update(); }
+    if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+    setTimeout(() => location.reload(), 900);
+  } catch (e) { if (manual) toast("Brak internetu – nie sprawdzę aktualizacji"); }
+}
+function showWhatsNew(all){
+  const seen = S.seenVer || "1.0", list = [];
+  for (const c of CHANGELOG) { if (!all && c.v === seen) break; list.push(c); }
+  if (!list.length) return;
+  openModal(`<h2>${all ? "Historia zmian" : "🆕 Co nowego"}</h2>${list.map(c => `<h3>Wersja ${c.v} · ${prettyD(c.d)}</h3><ul class="sm-t" style="padding-left:18px;margin:4px 0">${c.z.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`).join("")}<button class="btn full" style="margin-top:14px" data-act="closemodal">OK</button>`);
+  S.seenVer = APP_VERSION; save();
+}
+ACT.checkupd = () => checkUpdate(true);
+ACT.history = () => showWhatsNew(true);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(false); });
+setInterval(() => checkUpdate(false), 30 * 60 * 1000);
+
 render();
+if (S.profile) { if (S.seenVer !== APP_VERSION) showWhatsNew(false); checkUpdate(false); }

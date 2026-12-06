@@ -6,7 +6,7 @@ const DEFAULT_MODEL = "gemini-3.8-flash";
 const FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
 /* ---------- dane ---------- */
-const defaults = () => ({ v:1, profile:null, log:{}, water:{}, weights:[], waist:[], pantry:[], custom:[], recent:[],
+const defaults = () => ({ v:1, profile:null, log:{}, water:{}, coffee:{}, weights:[], waist:[], pantry:[], custom:[], recent:[],
   plan:{ start:null }, done:[], settings:{ key:"", model:DEFAULT_MODEL }, ui:{ tab:"dzis", date:null } });
 let S = load();
 function load(){
@@ -63,6 +63,8 @@ function targets(p = S.profile){
 const dayLog = d => S.log[d] || [];
 function totals(d){ return dayLog(d).reduce((a, e) => ({ kcal:a.kcal + e.kcal, p:a.p + e.p, f:a.f + e.f, c:a.c + e.c }), { kcal:0, p:0, f:0, c:0 }); }
 const waterOf = d => (S.water[d] || []).reduce((a, b) => a + b, 0);
+const coffeeOf = d => (S.coffee && S.coffee[d]) || [];
+const fluidOf = d => waterOf(d) + coffeeOf(d).reduce((x, c) => x + c.ml, 0);
 const burnedOf = d => S.done.filter(x => x.d === d).reduce((a, x) => a + (x.kcal || 0), 0);
 const scale = (f, g) => ({ kcal:Math.round(f.kcal * g / 100), p:r1(f.p * g / 100), f:r1(f.f * g / 100), c:r1(f.c * g / 100) });
 function addEntry(d, meal, e){ (S.log[d] = S.log[d] || []).push(Object.assign({ id:uid(), meal, t:Date.now() }, e)); save(); }
@@ -157,6 +159,7 @@ ACT.saveprofile = () => {
   const first = !S.profile;
   if ($("#p_ko")) r.kcalOverride = num($("#p_ko").value) || 0;
   S.profile = Object.assign(S.profile || {}, r);
+  if (first) S.seenVer = APP_VERSION;
   if (first || !S.weights.length) { S.weights = S.weights.filter(w => w.d !== today()); S.weights.push({ d:today(), kg:r.weight }); }
   save(); render(); toast(first ? "Gotowe! Twój plan jest policzony." : "Zapisano dane");
 };
@@ -167,7 +170,7 @@ VIEWS.dzis = () => {
   const pct = Math.min(1, tot.kcal / T.kcal), C = 2 * Math.PI * 64;
   const over = left < 0;
   const mac = (n, v, goal, col) => `<div><div class="xs mu">${n}</div><b>${r0(v)}</b><span class="xs mu"> / ${goal} g</span><div class="bar"><i style="width:${Math.min(100, v / goal * 100)}%;background:${col}"></i></div></div>`;
-  const w = waterOf(d), burn = burnedOf(d);
+  const w = fluidOf(d), burn = burnedOf(d);
   let h = `<div class="row sp" style="margin-bottom:10px"><button class="btn sec sm" data-act="dprev">◀</button>
     <b>${d === today() ? "Dziś" : d === addDays(today(), -1) ? "Wczoraj" : prettyD(d)}</b>
     <button class="btn sec sm" data-act="dnext" ${d >= today() ? "disabled" : ""}>▶</button></div>
@@ -178,7 +181,7 @@ VIEWS.dzis = () => {
     <div class="mac">${mac("Białko", tot.p, T.protein, "#3b82c4")}${mac("Tłuszcz", tot.f, T.fat, "#e8833a")}${mac("Węglowodany", tot.c, T.carbs, "#f2b94b")}</div>
     ${burn ? `<p class="xs mu" style="margin:10px 0 0">Ćwiczenia dziś: ok. ${burn} kcal spalone. Nie doliczam ich do limitu – to Twój zapas na redukcję.</p>` : ""}
   </div>
-  <div class="card row sp"><div class="grow"><b>💧 Woda</b> <span class="sm-t mu">${w} / ${T.water} ml</span><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, w / T.water * 100)}%;background:var(--bl)"></i></div></div>
+  <div class="card row sp"><div class="grow"><b>💧 Płyny</b> <span class="sm-t mu">${w} / ${T.water} ml</span><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, w / T.water * 100)}%;background:var(--bl)"></i></div></div>
     <button class="btn sec sm" data-act="wadd" data-ml="250">+250</button></div>
   <button class="btn full" style="margin-bottom:12px" data-act="photo">📷 Zdjęcie talerza – policz kalorie</button>`;
   MEALS.forEach(m => {
@@ -209,10 +212,16 @@ function showSearch(){
   <div id="res"></div>`);
   fillResults(); const q = $("#q"); if (q) q.focus();
 }
+function foodRow(f, i){
+  const g = f.pg || 100, pr = scale(f, g);
+  return `<div class="item" data-act="pick" data-i="${i}" style="cursor:pointer"><div class="nm"><b>${esc(f.name)}</b>
+    <span class="xs" style="color:var(--g3)">${esc(f.portion || "porcja")} (${g} g): <b>${pr.kcal} kcal</b> · B ${pr.p} · T ${pr.f} · W ${pr.c}</span>
+    <span class="xs mu">na 100 g: ${f.kcal} kcal · B ${f.p} · T ${f.f} · W ${f.c}</span></div></div>`;
+}
 function fillResults(){
   const q = M.q.trim(); let list = q ? searchFoods(q) : recentFoods(); M.list = list;
   let h = !q ? (list.length ? `<div class="xs mu">Ostatnio używane</div>` : `<p class="mu sm-t">Wpisz nazwę produktu. Mam ok. ${FOODS.length} popularnych produktów, a resztę znajdziesz online lub dodasz sam.</p>`) : "";
-  h += list.map((f, i) => `<div class="item" data-act="pick" data-i="${i}" style="cursor:pointer"><div class="nm"><b>${esc(f.name)}</b><span class="xs mu">${f.p}B · ${f.f}T · ${f.c}W / 100 g</span></div><b>${f.kcal}</b><span class="xs mu">kcal/100 g</span></div>`).join("");
+  h += list.map((f, i) => foodRow(f, i)).join("");
   if (q && !list.length) h += `<p class="mu sm-t">Nie ma takiego produktu w bazie.</p>`;
   if (q) h += `<button class="btn gr full" style="margin-top:10px" data-act="online">🌐 Szukaj „${esc(q)}” w Open Food Facts</button>`;
   $("#res").innerHTML = h;
@@ -279,7 +288,7 @@ ACT.online = async () => {
     const r = await fetch("https://world.openfoodfacts.org/cgi/search.pl?search_terms=" + encodeURIComponent(q) + "&search_simple=1&action=process&json=1&page_size=15&lc=pl&fields=" + OFF_FIELDS);
     const j = await r.json();
     M.list = (j.products || []).filter(p => p.product_name && p.nutriments && (p.nutriments["energy-kcal_100g"] != null || p.nutriments.energy_100g != null)).map(offProduct);
-    $("#res").innerHTML = (M.list.length ? M.list.map((f, i) => `<div class="item" data-act="pick" data-i="${i}" style="cursor:pointer"><div class="nm"><b>${esc(f.name)}</b><span class="xs mu">${f.p}B · ${f.f}T · ${f.c}W / 100 g</span></div><b>${f.kcal}</b><span class="xs mu">kcal/100 g</span></div>`).join("")
+    $("#res").innerHTML = (M.list.length ? M.list.map((f, i) => foodRow(f, i)).join("")
       : `<p class="mu sm-t">Nic nie znalazłem. Spróbuj innej nazwy lub dodaj własny produkt.</p>`) + `<p class="xs mu">Dane od społeczności Open Food Facts – sprawdź z etykietą.</p>`;
   } catch (e) { $("#res").innerHTML = `<div class="err">Brak połączenia z internetem albo serwis nie odpowiada.</div>`; }
 };
