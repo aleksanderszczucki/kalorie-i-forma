@@ -68,7 +68,7 @@ const fluidOf = d => waterOf(d) + coffeeOf(d).reduce((x, c) => x + c.ml, 0);
 const burnedOf = d => S.done.filter(x => x.d === d).reduce((a, x) => a + (x.kcal || 0), 0);
 const scale = (f, g) => ({ kcal:Math.round(f.kcal * g / 100), p:r1(f.p * g / 100), f:r1(f.f * g / 100), c:r1(f.c * g / 100) });
 function addEntry(d, meal, e){ (S.log[d] = S.log[d] || []).push(Object.assign({ id:uid(), meal, t:Date.now() }, e)); save(); }
-const allFoods = () => FOODS.concat(S.custom);
+const allFoods = () => FOODS.concat(S.custom, S.saved || []);
 function searchFoods(q){
   const toks = norm(q).split(/\s+/).filter(Boolean);
   if (!toks.length) return [];
@@ -91,7 +91,7 @@ function matchFood(name){ // dopasowanie nazwy z AI do bazy: zwraca produkt lub 
 
 /* ---------- modal ---------- */
 function openModal(h){ $("#sheet").innerHTML = h; $("#modal").classList.add("on"); $("#sheet").scrollTop = 0; }
-function closeModal(){ $("#modal").classList.remove("on"); $("#sheet").innerHTML = ""; stopScan(); if (window.stopPlayer) window.stopPlayer(true); }
+function closeModal(){ if (typeof stopRec === "function") stopRec(); $("#modal").classList.remove("on"); $("#sheet").innerHTML = ""; stopScan(); if (window.stopPlayer) window.stopPlayer(true); }
 function askConfirm(text, yes, label){ M.confirmYes = yes;
   openModal(`<h2>Na pewno?</h2><p>${esc(text)}</p><div class="row"><button class="btn rd grow" data-act="confirmyes">${esc(label || "Tak")}</button><button class="btn gr grow" data-act="closemodal">Anuluj</button></div>`); }
 const M = {};
@@ -183,7 +183,7 @@ VIEWS.dzis = () => {
   </div>
   <div class="card row sp"><div class="grow"><b>💧 Płyny</b> <span class="sm-t mu">${w} / ${T.water} ml</span><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, w / T.water * 100)}%;background:var(--bl)"></i></div></div>
     <button class="btn sec sm" data-act="wadd" data-ml="250">+250</button></div>
-  <button class="btn full" style="margin-bottom:12px" data-act="photo">📷 Zdjęcie talerza – policz kalorie</button>`;
+  <div class="row" style="margin-bottom:12px"><button class="btn grow" data-act="photo">📷 Zdjęcie talerza</button><button class="btn grow" data-act="say">🎤 Powiedz, co zjadłeś</button></div>`;
   MEALS.forEach(m => {
     const items = dayLog(d).filter(e => e.meal === m[0]);
     const k = items.reduce((a, e) => a + e.kcal, 0);
@@ -202,12 +202,12 @@ ACT.wadd = a => { const d = today(); (S.water[d] = S.water[d] || []).push(+a.dat
 
 /* ---------- dodawanie jedzenia ---------- */
 const mealName = id => (MEALS.find(m => m[0] === id) || MEALS[0])[1];
-ACT.addfood = a => { M.meal = a.dataset.meal; M.date = S.ui.date; M.q = ""; showSearch(); };
+ACT.addfood = a => { M.meal = a.dataset.meal; M.date = S.ui.date; M.q = ""; M.web = []; M.webBusy = false; M.webErr = ""; M.webMore = false; webSeq++; showSearch(); };
 function recentFoods(){ return S.recent.map(n => allFoods().find(f => f.name === n)).filter(Boolean).slice(0, 8); }
 function showSearch(){
   openModal(`<h2>Dodaj: ${mealName(M.meal)}</h2>
   <input id="q" placeholder="Szukaj produktu (np. kurczak, jabłko, chleb)" value="${esc(M.q)}" data-in="q" autocomplete="off">
-  <div class="row wrap" style="margin:10px 0"><button class="btn sec sm" data-act="photo">📷 Zdjęcie</button><button class="btn sec sm" data-act="scan">▮▯ Kod kreskowy</button>
+  <div class="row wrap" style="margin:10px 0"><button class="btn sec sm" data-act="photo">📷 Zdjęcie</button><button class="btn sec sm" data-act="say">🎤 Opisz</button><button class="btn sec sm" data-act="scan">▮▯ Kod kreskowy</button>
   <button class="btn sec sm" data-act="manual">✏️ Wpisz kcal</button><button class="btn sec sm" data-act="newfood">➕ Własny produkt</button></div>
   <div id="res"></div>`);
   fillResults(); const q = $("#q"); if (q) q.focus();
@@ -219,14 +219,25 @@ function foodRow(f, i){
     <span class="xs mu">na 100 g: ${f.kcal} kcal · B ${f.p} · T ${f.f} · W ${f.c}</span></div></div>`;
 }
 function fillResults(){
-  const q = M.q.trim(); let list = q ? searchFoods(q) : recentFoods(); M.list = list;
-  let h = !q ? (list.length ? `<div class="xs mu">Ostatnio używane</div>` : `<p class="mu sm-t">Wpisz nazwę produktu. Mam ok. ${FOODS.length} popularnych produktów, a resztę znajdziesz online lub dodasz sam.</p>`) : "";
-  h += list.map((f, i) => foodRow(f, i)).join("");
-  if (q && !list.length) h += `<p class="mu sm-t">Nie ma takiego produktu w bazie.</p>`;
-  if (q) h += `<button class="btn gr full" style="margin-top:10px" data-act="online">🌐 Szukaj „${esc(q)}” w Open Food Facts</button>`;
+  const q = M.q.trim(), loc = q ? searchFoods(q) : recentFoods(), web = q ? (M.web || []) : [];
+  M.list = loc.concat(web);
+  let h = !q ? (loc.length ? `<div class="xs mu">Ostatnio używane</div>` : `<p class="mu sm-t">Wpisz nazwę produktu. W telefonie mam ok. ${FOODS.length + (S.saved || []).length} produktów, a po wpisaniu szukam też w internetowej bazie Open Food Facts (setki tysięcy produktów, także z Lidla i Biedronki).</p>`) : "";
+  h += loc.map((f, i) => foodRow(f, i)).join("");
+  if (q && web.length) h += `<div class="xs mu" style="margin-top:12px">🌐 Z internetu (Open Food Facts) – sprawdź z etykietą</div>` + web.map((f, i) => foodRow(f, loc.length + i)).join("");
+  if (q) {
+    if (M.webBusy) h += `<p class="sm-t"><span class="spin"></span> Szukam w internecie…</p>`;
+    else if (M.webErr) h += `<p class="sm-t mu">${M.webErr}</p><button class="btn gr full" data-act="online">🔄 Spróbuj ponownie</button>`;
+    else if (M.webMore) h += `<button class="btn gr full" style="margin-top:10px" data-act="webmore">Pokaż więcej wyników</button>`;
+    else if (!loc.length && !web.length) h += `<p class="mu sm-t">Nic nie znalazłem. Spróbuj innej nazwy, zeskanuj kod kreskowy albo dodaj własny produkt.</p>`;
+  }
   $("#res").innerHTML = h;
 }
-IN.q = t => { M.q = t.value; fillResults(); };
+IN.q = t => {
+  M.q = t.value; clearTimeout(webTimer);
+  if (!M.q.trim()) { M.web = []; M.webBusy = false; M.webErr = ""; M.webMore = false; webSeq++; }
+  else if (norm(M.q).length >= 2) { M.webBusy = true; M.webErr = ""; webTimer = setTimeout(() => webSearch(1), 450); }
+  fillResults();
+};
 ACT.pick = a => showAmount(M.list[+a.dataset.i]);
 function showAmount(f, g){
   M.food = f; g = g || f.pg || 100;
@@ -245,7 +256,7 @@ ACT.doadd = () => {
   const g = num($("#g").value); if (g <= 0) { toast("Podaj ilość"); return; }
   const f = M.food; addEntry(M.date, M.meal, Object.assign({ name:f.name, g }, scale(f, g)));
   S.recent = [f.name].concat(S.recent.filter(n => n !== f.name)).slice(0, 20);
-  if (f.fromWeb && !S.custom.some(c => c.name === f.name)) {} // produkty z sieci nie trafiają do bazy bez pytania
+  if (f.fromWeb && !allFoods().some(c => c.name === f.name)) { S.saved = (S.saved || []).concat([Object.assign({}, f, { fromWeb:false, saved:true })]).slice(-400); } // użyty produkt zostaje w telefonie (działa potem bez internetu)
   save(); closeModal(); render(); toast("Dodano: " + f.name);
 };
 ACT.manual = () => {
@@ -281,17 +292,48 @@ function offProduct(p){
     p:r1(+n.proteins_100g || 0), f:r1(+n.fat_100g || 0), c:r1(+n.carbohydrates_100g || 0), portion:"porcja", pg:+p.serving_quantity || 100, fromWeb:true };
 }
 const OFF_FIELDS = "product_name,brands,nutriments,serving_quantity";
-ACT.online = async () => {
-  const q = M.q.trim(); if (!q) return;
-  $("#res").innerHTML = `<p><span class="spin"></span> Szukam w Open Food Facts…</p>`;
+/* Open Food Facts: nowa wyszukiwarka (szybka, polskie produkty), awaryjnie stara */
+const OFFS = "https://search.openfoodfacts.org/search", OFFS_FIELDS = "code,product_name,brands,nutriments,serving_quantity";
+const webCache = {}; let webTimer = null, webSeq = 0;
+const cleanBrand = b => String((Array.isArray(b) ? b[0] : String(b || "").split(",")[0]) || "").replace(/^[a-z]{2}:/i, "").trim();
+function offHit(h){
+  const n = h.nutriments || {}, nm = String(h.product_name || "").trim(); if (!nm) return null;
+  let kcal = n["energy-kcal_100g"]; if (kcal == null && n.energy_100g != null) kcal = n.energy_100g / 4.184;
+  kcal = +kcal; if (!isFinite(kcal) || kcal < 0 || kcal > 900) return null;
+  const p = +n.proteins_100g || 0, f = +n.fat_100g || 0, c = +n.carbohydrates_100g || 0;
+  if (p + f + c > 105) return null;                       // błędne dane z bazy społeczności
+  const br = cleanBrand(h.brands);
+  return { name:nm + (br ? " (" + br + ")" : ""), kcal:r0(kcal), p:r1(p), f:r1(f), c:r1(c), portion:"porcja", pg:+h.serving_quantity > 0 && +h.serving_quantity < 2000 ? +h.serving_quantity : 100, fromWeb:true, code:h.code || "" };
+}
+async function webFetch(q, page){
+  const key = norm(q) + "|" + page; if (webCache[key]) return webCache[key];
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000);
   try {
-    const r = await fetch("https://world.openfoodfacts.org/cgi/search.pl?search_terms=" + encodeURIComponent(q) + "&search_simple=1&action=process&json=1&page_size=15&lc=pl&fields=" + OFF_FIELDS);
-    const j = await r.json();
-    M.list = (j.products || []).filter(p => p.product_name && p.nutriments && (p.nutriments["energy-kcal_100g"] != null || p.nutriments.energy_100g != null)).map(offProduct);
-    $("#res").innerHTML = (M.list.length ? M.list.map((f, i) => foodRow(f, i)).join("")
-      : `<p class="mu sm-t">Nic nie znalazłem. Spróbuj innej nazwy lub dodaj własny produkt.</p>`) + `<p class="xs mu">Dane od społeczności Open Food Facts – sprawdź z etykietą.</p>`;
-  } catch (e) { $("#res").innerHTML = `<div class="err">Brak połączenia z internetem albo serwis nie odpowiada.</div>`; }
-};
+    let res;
+    try {
+      const r = await fetch(OFFS + "?q=" + encodeURIComponent(q) + "&langs=pl&page_size=25&page=" + page + "&fields=" + OFFS_FIELDS, { signal:ctl.signal });
+      if (!r.ok) throw new Error("http " + r.status);
+      const j = await r.json(); res = { items:(j.hits || []).map(offHit).filter(Boolean), more:page < (j.page_count || 1) };
+    } catch (e) {                                          // awaryjnie: stara wyszukiwarka
+      const r = await fetch("https://world.openfoodfacts.org/cgi/search.pl?search_terms=" + encodeURIComponent(q) + "&search_simple=1&action=process&json=1&page_size=25&page=" + page + "&lc=pl&fields=" + OFF_FIELDS, { signal:ctl.signal });
+      const j = await r.json(); res = { items:(j.products || []).map(p => offHit({ product_name:p.product_name, brands:p.brands, nutriments:p.nutriments, serving_quantity:p.serving_quantity })).filter(Boolean), more:page < (j.page_count || 1) };
+    }
+    webCache[key] = res; return res;
+  } finally { clearTimeout(to); }
+}
+async function webSearch(page){
+  const q = M.q.trim(); if (norm(q).length < 2) return; const seq = ++webSeq;
+  M.webBusy = true; M.webErr = ""; fillResults();
+  try {
+    const res = await webFetch(q, page); if (seq !== webSeq) return;
+    const seen = new Set((page > 1 ? M.web : []).map(f => norm(f.name) + f.kcal)), add = [];
+    res.items.forEach(f => { const k = norm(f.name) + f.kcal; if (!seen.has(k)) { seen.add(k); add.push(f); } });
+    M.web = page > 1 ? (M.web || []).concat(add) : add; M.webPage = page; M.webMore = res.more;
+  } catch (e) { if (seq !== webSeq) return; M.webErr = navigator.onLine === false ? "Brak internetu – widzisz tylko produkty zapisane w telefonie." : "Baza internetowa nie odpowiada. Widzisz tylko produkty z telefonu."; }
+  M.webBusy = false; fillResults();
+}
+ACT.online = () => webSearch(1);
+ACT.webmore = () => webSearch((M.webPage || 1) + 1);
 let scanStream = null, scanTimer = null;
 function stopScan(){ clearInterval(scanTimer); scanTimer = null; if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; } }
 ACT.scan = async () => {
@@ -350,7 +392,7 @@ function aiError(e){
   const m = String(e.message || e);
   if (m === "NO_KEY") return `Nie ma jeszcze klucza Gemini. Wejdź w <b>Ustawienia → Rozpoznawanie zdjęć</b> i wklej klucz (instrukcja tam jest).`;
   if (m === "BAD_KEY") return `Klucz Gemini jest nieprawidłowy. Sprawdź go w Ustawieniach.`;
-  if (m === "OFFLINE") return `Brak internetu. Zdjęcie wymaga połączenia.`;
+  if (m === "OFFLINE") return `Brak internetu. Liczenie przez AI wymaga połączenia.`;
   if (m === "LIMIT") return `Dzienny darmowy limit Gemini się wyczerpał. Spróbuj jutro albo dodaj posiłek ręcznie.`;
   return `Nie udało się rozpoznać (${esc(m)}). Spróbuj jeszcze raz lub dodaj ręcznie.`;
 }
@@ -393,13 +435,13 @@ Odpowiedz wyłącznie JSON: {"danie":"krótka nazwa","skladniki":[{"nazwa":"…"
 };
 function renderPhotoResult(){
   const P = M.ph, tot = P.items.reduce((a, x) => ({ kcal:a.kcal + x.kcal, p:a.p + x.p, f:a.f + x.f, c:a.c + x.c }), { kcal:0, p:0, f:0, c:0 });
-  $("#ph_out").innerHTML = `<img class="pv" src="${P.img}" alt="">
+  $("#ph_out").innerHTML = `${P.img ? `<img class="pv" src="${P.img}" alt="">` : ""}
   <h3>${esc(P.name)} <span class="tag ${P.conf === "wysoka" ? "g" : ""}">pewność: ${esc(P.conf || "?")}</span></h3>
   ${P.note ? `<p class="xs mu">${esc(P.note)}</p>` : ""}
   ${P.items.map((x, i) => `<div class="item"><div class="nm"><b>${esc(x.name)}</b><span class="xs mu">${r0(x.kcal)} kcal · B ${r0(x.p)} · T ${r0(x.f)} · W ${r0(x.c)}</span></div>
     <input style="width:78px" inputmode="decimal" value="${r0(x.g)}" data-in="phg" data-i="${i}"><span class="xs mu">g</span><button class="x" data-act="phdel" data-i="${i}">✕</button></div>`).join("")}
   <div class="ok" style="margin:10px 0"><b>Razem: ${r0(tot.kcal)} kcal</b> · B ${r0(tot.p)} · T ${r0(tot.f)} · W ${r0(tot.c)}</div>
-  <p class="xs mu">To szacunek ze zdjęcia, zwykle ± 20–30%. Popraw gramaturę, jeśli wiesz lepiej. Kalorie przeliczą się same.</p>
+  <p class="xs mu">To szacunek AI, zwykle ± 20–30%. Popraw gramaturę, jeśli wiesz lepiej. Kalorie przeliczą się same.</p>
   <label>Do którego posiłku?</label><select id="ph_meal">${MEALS.map(m => `<option value="${m[0]}" ${m[0] === M.meal ? "selected" : ""}>${m[1]}</option>`).join("")}</select>
   <button class="btn full" style="margin-top:12px" data-act="phadd">Dodaj do dziennika</button>`;
 }
@@ -407,9 +449,47 @@ IN.phg = t => { const i = +t.dataset.i, b = M.ph.base[i], g = num(t.value), k = 
   Object.assign(M.ph.items[i], { g, kcal:b.kcal * k, p:b.p * k, f:b.f * k, c:b.c * k });
   const P = M.ph, tot = P.items.reduce((a, x) => a + x.kcal, 0); const ok = $("#ph_out .ok"); if (ok) ok.innerHTML = `<b>Razem: ${r0(tot)} kcal</b>`; };
 ACT.phdel = a => { M.ph.items.splice(+a.dataset.i, 1); M.ph.base.splice(+a.dataset.i, 1); renderPhotoResult(); };
+/* ---------- opis słowny: głos lub tekst ---------- */
+let rec = null;
+function stopRec(){ if (rec) { try { rec.onend = null; rec.stop(); } catch (e) {} rec = null; } }
+ACT.say = () => { M.meal = M.meal && $("#modal").classList.contains("on") ? M.meal : guessMeal(); M.date = M.date && $("#modal").classList.contains("on") ? M.date : S.ui.date; showSay(); };
+function showSay(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  openModal(`<h2>🎤 Powiedz, co zjadłeś</h2>
+  ${S.settings.key ? "" : `<div class="warn" style="margin-bottom:10px">Do liczenia potrzebny jest darmowy klucz Gemini (Ustawienia → Rozpoznawanie zdjęć).</div>`}
+  <p class="sm-t">Powiedz albo wpisz, co jadłeś i ile, np. <i>„dwa jajka na miękko, 2 kromki chleba z masłem i kawa z mlekiem”</i>. Jeśli nie podasz ilości, przyjmę typową porcję.</p>
+  <textarea id="say_t" rows="3" placeholder="Co zjadłeś?" style="width:100%"></textarea>
+  <div class="row" style="margin-top:10px">${SR ? `<button class="btn sec grow" data-act="saymic" id="say_mic">🎤 Mów</button>` : ""}<button class="btn grow" data-act="saygo">Policz kalorie</button></div>
+  ${SR ? "" : `<p class="xs mu">Ta przeglądarka nie ma rozpoznawania mowy. Wpisz tekst (na klawiaturze telefonu jest też mikrofon).</p>`}
+  <div id="ph_out"></div><button class="btn gr full" style="margin-top:12px" data-act="closemodal">Zamknij</button>`);
+}
+ACT.saymic = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $("#say_mic"), t = $("#say_t");
+  if (rec) { stopRec(); if (b) b.textContent = "🎤 Mów"; return; }
+  rec = new SR(); rec.lang = "pl-PL"; rec.interimResults = true; rec.continuous = true;
+  const base = t.value ? t.value.trim() + " " : "";
+  rec.onresult = ev => { let x = ""; for (let i = 0; i < ev.results.length; i++) x += ev.results[i][0].transcript; t.value = base + x; };
+  rec.onerror = ev => { if (b) b.textContent = "🎤 Mów"; rec = null; if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Zezwól na mikrofon w przeglądarce"); };
+  rec.onend = () => { rec = null; if ($("#say_mic")) $("#say_mic").textContent = "🎤 Mów"; };
+  try { rec.start(); b.textContent = "⏹ Stop"; } catch (e) { rec = null; }
+};
+ACT.saygo = async () => {
+  stopRec(); const txt = $("#say_t").value.trim();
+  if (txt.length < 3) { toast("Najpierw powiedz lub wpisz, co zjadłeś"); return; }
+  $("#ph_out").innerHTML = `<p><span class="spin"></span> Liczę… (kilka sekund)</p>`;
+  try {
+    const prompt = `Jesteś dietetykiem. Użytkownik opisał słowami, co zjadł: „${txt}”. Rozbij to na składniki i oszacuj wagę w gramach oraz wartości odżywcze dla TEJ porcji. Jeśli nie podał ilości, przyjmij typową porcję (1 jajko ≈ 55 g, kromka chleba ≈ 35 g, łyżeczka ≈ 5 g, łyżka ≈ 15 g, szklanka ≈ 250 ml). Uwzględnij tłuszcz do smażenia i dodatki, które wynikają z opisu. Nie zaniżaj kalorii. Zakładaj produkty dostępne w Polsce. Nazwy po polsku.
+Odpowiedz wyłącznie JSON: {"danie":"krótka nazwa","skladniki":[{"nazwa":"…","gramy":0,"kcal":0,"bialko":0,"tluszcz":0,"weglowodany":0}],"pewnosc":"niska|srednia|wysoka","uwagi":"krótko, jakie ilości przyjąłeś sam"}. Jeśli opis nie dotyczy jedzenia, zwróć pustą listę skladniki.`;
+    const j = await gemini([{ text:prompt }]);
+    const items = (j.skladniki || []).map(x => ({ name:String(x.nazwa || "Składnik"), g:num(x.gramy), kcal:num(x.kcal), p:num(x.bialko), f:num(x.tluszcz), c:num(x.weglowodany) })).filter(x => x.kcal > 0 || x.g > 0);
+    if (!items.length) { $("#ph_out").innerHTML = `<div class="warn" style="margin-top:10px">Nie rozpoznałem jedzenia w opisie. Spróbuj dokładniej.</div>`; return; }
+    M.ph = { items, base:items.map(x => Object.assign({}, x)), name:j.danie || "Posiłek", conf:j.pewnosc, note:j.uwagi, img:"" };
+    renderPhotoResult();
+  } catch (e) { $("#ph_out").innerHTML = `<div class="err" style="margin-top:10px">${aiError(e)}</div>`; }
+};
 ACT.phadd = () => {
   const meal = $("#ph_meal").value;
   M.ph.items.forEach(x => addEntry(M.date || S.ui.date, meal, { name:x.name, g:x.g, kcal:r0(x.kcal), p:r1(x.p), f:r1(x.f), c:r1(x.c) }));
-  closeModal(); render(); toast("Dodano posiłek ze zdjęcia");
+  closeModal(); render(); toast("Dodano posiłek");
 };
 

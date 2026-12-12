@@ -245,8 +245,15 @@ const PHASES = [
 ];
 
 // ===== WERSJE =====  (przy każdej zmianie: podbij APP_VERSION, dopisz wpis NA GÓRZE, zmień version.json i CACHE w sw.js)
-const APP_VERSION = "1.2";
+const APP_VERSION = "1.4";
 const CHANGELOG = [
+  { v:"1.4", d:"2026-12-12", z:[
+    "🔎 Ogromna baza produktów: gdy wpisujesz nazwę w oknie „Dodaj”, aplikacja sama szuka też w internetowej bazie Open Food Facts (setki tysięcy produktów, w tym polskie z Lidla, Biedronki i innych sklepów). Wyniki pojawiają się pod produktami z telefonu.",
+    "Produkt, który raz dodasz do dziennika, zostaje zapamiętany w telefonie i potem znajdziesz go także bez internetu.",
+    "Przycisk „Pokaż więcej wyników” pokazuje kolejne produkty. Dane pochodzą od społeczności, więc przy ważnych produktach sprawdź z etykietą."] },
+  { v:"1.3", d:"2026-12-12", z:[
+    "🎤 Nowość: „Powiedz, co zjadłeś”. Naciśnij mikrofon i powiedz np. „dwa jajka i kromka chleba z masłem” (albo wpisz). Aplikacja sama rozbije to na składniki i policzy kalorie, białko, tłuszcz i węglowodany.",
+    "Wynik możesz poprawić (gramy) tak samo jak przy zdjęciu talerza. Przycisk jest na ekranie Dziś i w oknie „Dodaj”."] },
   { v:"1.2", d:"2026-12-06", z:[
     "🎬 Animowane ćwiczenia: przy każdym ćwiczeniu (przycisk „Jak?”) i w trakcie treningu widać ruszającą się postać, która pokazuje ruch. Możesz wybrać mężczyznę albo kobietę.",
     "Animacje są dla wszystkich 33 ćwiczeń: rozgrzewki, treningów i rozciągania."] },

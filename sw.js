@@ -1,5 +1,5 @@
 /* Praca bez internetu: najpierw sieć (świeża wersja), a gdy jej brak – kopia z pamięci telefonu. */
-const CACHE = "kf-v3";
+const CACHE = "kf-v5";
 const FILES = ["./", "./index.html", "./data.js", "./anim.js", "./app.js", "./views.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 self.addEventListener("install", e => {
